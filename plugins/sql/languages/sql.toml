@@ -1,0 +1,11 @@
+id = "sql-custom"
+name = "SQL"
+# Claim .sql files by filename pattern so this grammar-less language takes
+# precedence over OpenIDEA's built-in `sql` tree-sitter grammar, allowing
+# this plugin's SyntaxProvider to supply full custom highlighting.
+filenames = ["*.sql", "*.SQL"]
+extensions = ["sql"]
+line-comment = "--"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 4, insert-spaces = true }
+scratch-template = "SELECT\n\t*\nFROM\n\t$END$\n"

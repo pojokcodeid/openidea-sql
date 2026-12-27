@@ -1,0 +1,22 @@
+id = "openidea.custom-sql"
+name = "Custom SQL Highlighting"
+version = "0.1.0"
+description = "Custom SQL syntax highlighting, outline, and folding for .sql files with distinct colors for columns, functions, operators, keywords, strings, and numbers."
+authors = ["openidea-sql"]
+license = "MIT"
+categories = ["languages"]
+engines.openidea = "^1.22"
+wasm = "dist/plugin.wasm"
+activation = [
+    "on-language:sql-custom",
+    "on-startup-finished",
+]
+
+[[contributes.languages]]
+path = "languages/sql.toml"
+
+# The identifiers the built-in SQL grammar cannot tell apart: relations and
+# aliases, columns, and calls. No capability; the host asks on every edit.
+[[contributes.providers]]
+kinds = ["semantic-tokens"]
+languages = ["sql", "sql-custom"]

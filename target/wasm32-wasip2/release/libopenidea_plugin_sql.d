@@ -1,0 +1,1 @@
+/Volumes/pcode/openidea-plugins/openidea-sql/target/wasm32-wasip2/release/libopenidea_plugin_sql.rlib: /Volumes/pcode/openidea-plugins/openidea-sql/crates/sql-core/src/lexer.rs /Volumes/pcode/openidea-plugins/openidea-sql/crates/sql-core/src/lib.rs /Volumes/pcode/openidea-plugins/openidea-sql/plugins/sql/src/lib.rs
