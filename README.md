@@ -168,7 +168,66 @@ distribusi ke marketplace (hanya menerima paket signed dari publisher terdaftar)
 | Warna tidak berubah setelah update | Plugin dinonaktifkan di Settings › Plugins, atau `state.json` masih menyimpan id di `disabled` |
 | Log menunjukkan `lang=sql-custom` | Ada plugin lain yang mengklaim `.sql` → SQL Tools mati; nonaktifkan klaim bahasa tersebut |
 | Eksekusi query gagal, log `Deny Public Network Access … code=47073` | Bukan plugin — Azure SQL menolak koneksi; atur firewall / *Deny Public Network Access = No* di Azure |
+| Popup completion **hanya keyword** / "No suggestions" di database besar | Bukan plugin — query introspeksi completion dibatalkan server; lihat [kasus completion di bawah](#kasus-completion-hanya-keyword-di-database-besar) |
 | `openidea-plugin: command not found` | `cargo install --locked --git https://github.com/l0ng-ai/openidea ide-host --bin openidea-plugin` |
+
+### Kasus: completion hanya keyword di database besar
+
+**Gejala.** Di console database, `SELECT * FROM ` + Ctrl+Space hanya menampilkan keyword
+(bahkan "No suggestions"), sementara di data source lain yang tabelnya sedikit semua
+nama tabel/kolom muncul lengkap. Menonaktifkan plugin ini **tidak** membantu — dan memang
+tidak akan membantu, karena plugin ini hanya menyumbang *semantic tokens* (warna), tidak
+pernah menyentuh completion.
+
+**Penyebab.** Completion nama tabel/kolom datang dari `db_completion` host, yang menjalankan
+satu query besar ke `information_schema`:
+
+```sql
+SELECT … FROM information_schema.columns c
+JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+WHERE c.table_schema NOT IN ('information_schema','mysql','performance_schema','sys')
+  AND c.table_schema = '<database>'
+ORDER BY c.table_schema, c.table_name, c.ordinal_position
+```
+
+Schema dengan puluhan ribu kolom membuat query ini butuh puluhan hingga ±90 detik. Kalau
+server punya **`max_statement_time = 60`** (disetel admin, atau image MariaDB tertentu
+menerapkannya), query dibatalkan di detik ke-60 → `db_completion` gagal → model completion
+kosong → popup hanya keyword. Tidak ada pesan error di UI, hanya di log:
+
+```
+WARN sqlx::query: slow statement … rows_returned=0 elapsed=60.02s
+[70100] Query execution was interrupted (max_statement_time exceeded)
+```
+
+**Diagnosis.** Jalankan di console:
+
+```sql
+SHOW VARIABLES LIKE 'max_statement_time';                                        -- nilainya 60?
+SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = '<database>'; -- jumlah kolomnya?
+```
+
+**Solusi.** Naikkan batasnya per-koneksi — untuk driver MySQL/MariaDB setiap property data
+source dijalankan sebagai `SET SESSION …` di tiap koneksi baru, jadi tanpa izin DBA:
+
+1. Database tool window → klik kanan data source → **Edit Data Source** → tab **Advanced**
+   → tabel **Driver properties** → tambah `max_statement_time` = `600`, atau
+2. Edit `.openidea/data-sources.toml` di folder proyek:
+
+   ```toml
+   [[data-source.properties]]
+   name = "max_statement_time"
+   value = "600"
+   ```
+
+3. Disconnect → connect ulang data sourcenya.
+
+**Setelah fix**, model completion di-cache per console dan diambil **sekali per sesi**:
+Ctrl+Space pertama bisa masih kosong (query butuh ±90 detik), tunggu ±90 detik lalu
+ulangi — setelah itu cepat selama console yang sama masih terbuka.
+
+Verifikasi dari log: muncul baris `rows_returned=<jumlah kolom> elapsed=83s` (sukses)
+menggantikan `rows_returned=0 elapsed=60.02s` (dibatalkan).
 
 ## Lisensi
 
